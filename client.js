@@ -218,7 +218,7 @@ window.__ModuleLoader__.load({
         this.catalogPartial = false;
         this.publish();
         try {
-          const response = await this.ctx.remote.session.modelCatalog();
+          const response = await this.ctx.remote.models.catalog();
           if (generation !== this.generation) return;
           if (response !== undefined && response.ok) {
             this.groups = response.value.groups;
@@ -674,7 +674,7 @@ window.__ModuleLoader__.load({
       });
     }
 
-    const inject = ["slots", "locale", "remote", "remote.session", "configForms"];
+    const inject = ["slots", "locale", "remote", "remote.models", "configForms"];
 
     function apply(ctx) {
       const t = ctx.locale.bind(NS);
