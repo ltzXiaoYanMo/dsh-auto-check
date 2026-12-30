@@ -218,7 +218,19 @@ window.__ModuleLoader__.load({
         this.catalogPartial = false;
         this.publish();
         try {
-          const response = await this.ctx.remote.models.catalog();
+          const remote = this.ctx.remote;
+          // DSH 0.3 moved the model catalog to `remote.models.catalog()`;
+          // DSH 0.2 exposes the same payload through
+          // `remote.session.modelCatalog()`. Pick the API the running client
+          // actually provides instead of making one of them a hard dependency.
+          const response =
+            remote.models !== undefined &&
+            typeof remote.models.catalog === "function"
+              ? await remote.models.catalog()
+              : remote.session !== undefined &&
+                  typeof remote.session.modelCatalog === "function"
+                ? await remote.session.modelCatalog()
+                : undefined;
           if (generation !== this.generation) return;
           if (response !== undefined && response.ok) {
             this.groups = response.value.groups;
@@ -674,7 +686,7 @@ window.__ModuleLoader__.load({
       });
     }
 
-    const inject = ["slots", "locale", "remote", "remote.models", "configForms"];
+    const inject = ["slots", "locale", "remote", "configForms"];
 
     function apply(ctx) {
       const t = ctx.locale.bind(NS);
@@ -704,6 +716,15 @@ window.__ModuleLoader__.load({
           }
         };
       }, "dsh-auto-check: model catalog refresh");
+
+      // Refresh as soon as the model-catalog namespace is mounted, without
+      // making either version's namespace a hard activation dependency.
+      ctx.inject(["remote.models"], () => {
+        void card.refreshCatalog();
+      });
+      ctx.inject(["remote.session"], () => {
+        void card.refreshCatalog();
+      });
 
       ctx.effect(
         () =>
