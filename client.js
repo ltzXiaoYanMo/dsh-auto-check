@@ -218,18 +218,26 @@ window.__ModuleLoader__.load({
         this.catalogPartial = false;
         this.publish();
         try {
-          const remote = this.ctx.remote;
           // DSH 0.3 moved the model catalog to `remote.models.catalog()`;
           // DSH 0.2 exposes the same payload through
-          // `remote.session.modelCatalog()`. Pick the API the running client
-          // actually provides instead of making one of them a hard dependency.
+          // `remote.session.modelCatalog()`. Resolve the namespace via
+          // ctx.get() so it works without declaring either version-specific
+          // namespace in the plugin's inject list (Cordis gates direct
+          // ctx.remote.<namespace> access on inject).
+          const models =
+            typeof this.ctx.get === "function"
+              ? this.ctx.get("remote.models")
+              : undefined;
+          const session =
+            typeof this.ctx.get === "function"
+              ? this.ctx.get("remote.session")
+              : undefined;
           const response =
-            remote.models !== undefined &&
-            typeof remote.models.catalog === "function"
-              ? await remote.models.catalog()
-              : remote.session !== undefined &&
-                  typeof remote.session.modelCatalog === "function"
-                ? await remote.session.modelCatalog()
+            models !== undefined && typeof models.catalog === "function"
+              ? await models.catalog()
+              : session !== undefined &&
+                  typeof session.modelCatalog === "function"
+                ? await session.modelCatalog()
                 : undefined;
           if (generation !== this.generation) return;
           if (response !== undefined && response.ok) {

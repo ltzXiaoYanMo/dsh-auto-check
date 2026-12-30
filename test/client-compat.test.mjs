@@ -55,7 +55,7 @@ function loadClient() {
   return registration.factory(localRequire);
 }
 
-function makeContext(remote) {
+function makeContext(services = {}) {
   const injected = [];
   let slotRegistration;
   const ctx = {
@@ -74,10 +74,10 @@ function makeContext(remote) {
         return () => {};
       },
     },
-    remote: {
-      $on: () => () => {},
-      ...remote,
-    },
+    // Mimic Cordis: ctx.remote has no namespace properties unless declared in
+    // inject, while ctx.get() resolves any active service without an inject.
+    remote: { $on: () => () => {} },
+    get: (name) => services[name],
     effect: (callback) => callback(),
     inject: (deps, callback) => {
       injected.push(deps);
@@ -98,8 +98,8 @@ test("client does not require a DSH 0.3-only remote namespace to activate", () =
 
 test("model catalog falls back to DSH 0.2 remote.session.modelCatalog", async () => {
   let calls = 0;
-  const remote = {
-    session: {
+  const services = {
+    "remote.session": {
       async modelCatalog() {
         calls += 1;
         return {
@@ -113,7 +113,7 @@ test("model catalog falls back to DSH 0.2 remote.session.modelCatalog", async ()
     },
   };
   const plugin = loadClient();
-  const { ctx, getSlot } = makeContext(remote);
+  const { ctx, getSlot } = makeContext(services);
   plugin.apply(ctx);
   const props = getSlot().inject();
   await props.refreshCatalog();
@@ -123,14 +123,14 @@ test("model catalog falls back to DSH 0.2 remote.session.modelCatalog", async ()
 test("model catalog prefers DSH 0.3 remote.models.catalog when available", async () => {
   let modernCalls = 0;
   let legacyCalls = 0;
-  const remote = {
-    models: {
+  const services = {
+    "remote.models": {
       async catalog() {
         modernCalls += 1;
         return { ok: true, value: { groups: [], failures: [] } };
       },
     },
-    session: {
+    "remote.session": {
       async modelCatalog() {
         legacyCalls += 1;
         return { ok: true, value: { groups: [], failures: [] } };
@@ -138,7 +138,7 @@ test("model catalog prefers DSH 0.3 remote.models.catalog when available", async
     },
   };
   const plugin = loadClient();
-  const { ctx, getSlot } = makeContext(remote);
+  const { ctx, getSlot } = makeContext(services);
   plugin.apply(ctx);
   await getSlot().inject().retryCatalog();
   assert.equal(modernCalls, 1);
